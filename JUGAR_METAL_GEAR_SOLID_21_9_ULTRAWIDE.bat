@@ -1,5 +1,12 @@
 @echo off
-cd /d "%~dp0metal-gear-solid-recomp\build-release"
+set "SCRIPT_DIR=%~dp0"
+if exist "%SCRIPT_DIR%build-release\Metal_Gear_Solid_Recompiled.exe" (
+    cd /d "%SCRIPT_DIR%build-release"
+) else if exist "%SCRIPT_DIR%metal-gear-solid-recomp\build-release\Metal_Gear_Solid_Recompiled.exe" (
+    cd /d "%SCRIPT_DIR%metal-gear-solid-recomp\build-release"
+) else (
+    cd /d "%SCRIPT_DIR%"
+)
 title Metal Gear Solid Recompiled - Modo Panoramico 21:9 Ultrawide
 
 (
@@ -40,6 +47,6 @@ if exist "MetalGearSolid.exe" (
     exit /b
 )
 
-echo [ERROR] No se encontro el ejecutable de Metal Gear Solid en build-release.
+echo [ERROR] No se encontro el ejecutable de Metal Gear Solid.
 pause
 exit /b

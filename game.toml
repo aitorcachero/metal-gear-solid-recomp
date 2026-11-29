@@ -40,6 +40,7 @@ memcard_dir = "saves"
 overlay_cache = true
 idle_skip = false
 overlay_region_floor = "0xB0000"
+hle_scheduler = true
 
 [video]
 fullscreen = 1

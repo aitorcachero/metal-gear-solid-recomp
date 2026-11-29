@@ -1,17 +1,24 @@
 @echo off
-cd /d "%~dp0metal-gear-solid-recomp\build-release"
-title Metal Gear Solid Recompiled - Modo Clasico 4:3 PlayStation
+set "SCRIPT_DIR=%~dp0"
+if exist "%SCRIPT_DIR%build-release\Metal_Gear_Solid_Recompiled.exe" (
+    cd /d "%SCRIPT_DIR%build-release"
+) else if exist "%SCRIPT_DIR%metal-gear-solid-recomp\build-release\Metal_Gear_Solid_Recompiled.exe" (
+    cd /d "%SCRIPT_DIR%metal-gear-solid-recomp\build-release"
+) else (
+    cd /d "%SCRIPT_DIR%"
+)
+title Metal Gear Solid Recompiled - Modo Clasico 4:3 Retro
 
 (
 echo [video]
 echo fullscreen = 1
 echo aspect_ratio = "4:3"
-echo internal_resolution = "1080p"
+echo internal_resolution = "4k"
 echo supersample = 1.0
-echo geometry_correction = false
-echo pgxp_depth_buffer = false
-echo perspective_texturing = false
-echo post_shader = "shaders/crt_scanlines.pfx"
+echo geometry_correction = true
+echo pgxp_depth_buffer = true
+echo perspective_texturing = true
+echo post_shader = "shaders/remaster_cinematic.pfx"
 echo vsync = "on"
 echo.
 echo [audio]
@@ -40,6 +47,6 @@ if exist "MetalGearSolid.exe" (
     exit /b
 )
 
-echo [ERROR] No se encontro el ejecutable de Metal Gear Solid en build-release.
+echo [ERROR] No se encontro el ejecutable de Metal Gear Solid.
 pause
 exit /b

@@ -804,6 +804,12 @@ selected = {disc_num}
         if hasattr(self, "btn_launch"):
             self.btn_launch.configure(state="disabled", text="INICIANDO MISIÓN...")
 
+        # Mantener el launcher al frente durante la carga para que la ventana negra no lo tape
+        try:
+            self.attributes('-topmost', True)
+        except Exception:
+            pass
+
         # Marco modal centrado
         overlay = ctk.CTkFrame(self, fg_color=C_BG_DEEP, corner_radius=12, border_width=2, border_color=C_ORANGE)
         overlay.place(relx=0.5, rely=0.5, anchor="center", relwidth=0.72, relheight=0.52)
@@ -830,10 +836,17 @@ selected = {disc_num}
             cmd.append("--fullscreen")
         cmd.append("--no-launcher")
 
+        env = os.environ.copy()
+        env["PSX_HLE_SCHEDULER"] = "1"
+
         try:
-            proc = subprocess.Popen(cmd, cwd=str(GAME_WORK_DIR))
+            proc = subprocess.Popen(cmd, cwd=str(GAME_WORK_DIR), env=env)
         except Exception as e:
             overlay.destroy()
+            try:
+                self.attributes('-topmost', False)
+            except Exception:
+                pass
             if hasattr(self, "btn_launch"):
                 self.btn_launch.configure(state="normal", text="▶ INICIAR METAL GEAR SOLID (ENTER)")
             messagebox.showerror("Error al iniciar", f"No se pudo iniciar el juego:\n{e}")
@@ -849,11 +862,16 @@ selected = {disc_num}
             ]
 
             start_t = time.time()
+            min_duration = 5.5
             while True:
-                time.sleep(0.35)
+                time.sleep(0.25)
                 elapsed = time.time() - start_t
 
                 if proc.poll() is not None:
+                    try:
+                        self.attributes('-topmost', False)
+                    except Exception:
+                        pass
                     if proc.returncode != 0:
                         self.after(0, lambda: messagebox.showerror("Aviso", "El proceso de juego se cerró inesperadamente."))
                     self.after(0, overlay.destroy)
@@ -881,14 +899,19 @@ selected = {disc_num}
                 except Exception:
                     pass
 
-                if is_window_open or elapsed > 18.0:
+                # La barra debe durar al menos min_duration segundos para cubrir toda la precarga
+                if elapsed >= min_duration and (is_window_open or elapsed >= 12.0):
                     self.after(0, lambda: progress_bar.set(1.0))
                     self.after(0, lambda: status_lbl.configure(text="¡Misión iniciada! Disfruta de Metal Gear Solid."))
-                    time.sleep(0.5)
+                    time.sleep(0.7)
+                    try:
+                        self.attributes('-topmost', False)
+                    except Exception:
+                        pass
                     self.after(0, self.destroy)
                     return
 
-                progress = min(0.95, elapsed / 15.0)
+                progress = min(0.95, elapsed / min_duration)
                 p_idx = min(int(progress * len(phases)), len(phases) - 1)
                 cur_phase = phases[p_idx]
                 self.after(0, lambda p=progress, s=cur_phase[1], d=cur_phase[2]: (
@@ -901,4 +924,6 @@ selected = {disc_num}
 
 if __name__ == "__main__":
     app = MGSModernLauncher()
+    if any(arg in sys.argv for arg in ["--play", "--direct", "--direct-play"]):
+        app.after(150, app.launch_game)
     app.mainloop()
