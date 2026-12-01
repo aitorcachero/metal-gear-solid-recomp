@@ -211,31 +211,37 @@ class MGSModernLauncher(ctk.CTk):
         self.destroy()
 
     def load_existing_toml(self):
-        toml_path = GAME_WORK_DIR / "game.toml"
-        data = parse_toml(toml_path)
-        if "video" in data:
-            v = data["video"]
-            if "fullscreen" in v:
-                try:
-                    self.game_fullscreen.set(int(v["fullscreen"]))
-                except ValueError:
-                    self.game_fullscreen.set(1 if v["fullscreen"].lower() == "true" else 0)
-            if "aspect_ratio" in v: self.aspect_ratio.set(v["aspect_ratio"])
-            if "internal_resolution" in v: self.resolution.set(v["internal_resolution"])
-            if "supersample" in v: self.supersample.set(v["supersample"])
-            if "pgxp_depth_buffer" in v: self.pgxp_depth.set(v["pgxp_depth_buffer"].lower() == "true")
-            if "geometry_correction" in v: self.pgxp_enabled.set(v["geometry_correction"].lower() == "true")
-            if "perspective_texturing" in v: self.perspective_enabled.set(v["perspective_texturing"].lower() == "true")
-            if "texture_filtering" in v: self.texture_filter.set(v["texture_filtering"])
-            if "anisotropic_filtering" in v: self.anisotropic_filter.set(str(v["anisotropic_filtering"]))
-            if "post_shader" in v: self.post_shader.set(v["post_shader"])
-            if "vsync" in v: self.vsync_enabled.set(v["vsync"])
-        if "audio" in data:
-            a = data["audio"]
-            if "spu_hq" in a: self.spu_hq_enabled.set(a["spu_hq"].lower() == "true")
-        if "controller" in data:
-            c = data["controller"]
-            if "default_mode" in c: self.analog_mode.set(c["default_mode"])
+        # Leer primero game.toml y luego settings.toml (settings.toml tiene prioridad)
+        for fname in ("game.toml", "settings.toml"):
+            toml_path = GAME_WORK_DIR / fname
+            if not toml_path.exists():
+                continue
+            data = parse_toml(toml_path)
+            if "video" in data:
+                v = data["video"]
+                if "fullscreen" in v:
+                    try:
+                        self.game_fullscreen.set(int(v["fullscreen"]))
+                    except ValueError:
+                        self.game_fullscreen.set(1 if v["fullscreen"].lower() == "true" else 0)
+                if "aspect_ratio" in v: self.aspect_ratio.set(v["aspect_ratio"])
+                if "internal_resolution" in v: self.resolution.set(v["internal_resolution"])
+                if "supersample" in v: self.supersample.set(v["supersample"])
+                if "pgxp_depth_buffer" in v: self.pgxp_depth.set(v["pgxp_depth_buffer"].lower() == "true")
+                if "geometry_correction" in v: self.pgxp_enabled.set(v["geometry_correction"].lower() == "true")
+                if "perspective_texturing" in v: self.perspective_enabled.set(v["perspective_texturing"].lower() == "true")
+                if "texture_filtering" in v: self.texture_filter.set(v["texture_filtering"])
+                if "anisotropic_filtering" in v: self.anisotropic_filter.set(str(v["anisotropic_filtering"]))
+                if "post_shader" in v:
+                    ps = v["post_shader"]
+                    self.post_shader.set("none" if ps == "" else ps)
+                if "vsync" in v: self.vsync_enabled.set(v["vsync"])
+            if "audio" in data:
+                a = data["audio"]
+                if "spu_hq" in a: self.spu_hq_enabled.set(a["spu_hq"].lower() == "true")
+            if "controller" in data:
+                c = data["controller"]
+                if "default_mode" in c: self.analog_mode.set(c["default_mode"])
 
     def build_ui(self):
         # Grid raíz 2 filas (contenido expandible, footer fijo)
@@ -443,7 +449,7 @@ class MGSModernLauncher(ctk.CTk):
 
         presets_box = ctk.CTkFrame(preset_frame, fg_color="transparent")
         presets_box.pack(fill="x")
-        presets_box.grid_columnconfigure((0, 1, 2, 3), weight=1)
+        presets_box.grid_columnconfigure((0, 1, 2, 3, 4), weight=1)
 
         presets = [
             ("🌟 4K UHD Master Edition", "3840x2160 SSAA 2.0x\n16:9 Widescreen GTE\nPGXP Anti-Jitter + Depth\nRemaster Cinematic Shader",
@@ -454,6 +460,8 @@ class MGSModernLauncher(ctk.CTk):
              lambda: self.apply_preset("4:3", "1080p", "1.0", False, False, False, "shaders/crt_scanlines.pfx", "on", 1, "📺 4:3 PlayStation 1998")),
             ("⚡ 1080p Rendimiento / Deck", "1920x1080 Nativo\nBajo consumo GPU\n60 FPS Máxima fluidez\nIdeal Portátiles / Steam Deck",
              lambda: self.apply_preset("16:9", "1080p", "1.0", True, True, True, "none", "on", 1, "⚡ 1080p Rendimiento / Deck")),
+            ("🛡️ Modo Compatible (PC Antiguo)", "1280x720 (Ventana 4:3)\nSin Shader / Sin Depth Buffer\nOpenGL Básico Ligero\nIdeal GPUs Antiguas",
+             lambda: self.apply_preset("4:3", "720p", "1.0", True, False, True, "none", "on", 0, "🛡️ Modo Compatible (PC Antiguo)")),
         ]
 
         for idx, (p_title, p_desc, p_cmd) in enumerate(presets):
@@ -699,10 +707,26 @@ class MGSModernLauncher(ctk.CTk):
         if bat.exists() and os.name == "nt":
             subprocess.Popen(["cmd.exe", "/c", str(bat)], cwd=str(bat.parent))
 
+    def resolve_disc_cue(self, disc_num: int) -> str:
+        default_cue = f"disc/Metal Gear Solid (Spain) (Disc {disc_num}).cue"
+        disc_dir = GAME_WORK_DIR / "disc"
+        if (GAME_WORK_DIR / default_cue).exists() or not disc_dir.exists():
+            return default_cue
+        cues = sorted(disc_dir.glob("*.cue"))
+        if not cues:
+            return default_cue
+        tokens = ("disc 1", "disc1", "cd 1", "cd1", "disco 1", "sles-01734", "sles_01734") if disc_num == 1 else ("disc 2", "disc2", "cd 2", "cd2", "disco 2", "sles-11734", "sles_11734")
+        for c in cues:
+            low = c.name.lower()
+            if any(t in low for t in tokens):
+                return f"disc/{c.name}"
+        return f"disc/{cues[0].name}"
+
     def save_settings(self):
         disc_num = self.selected_disc.get()
-        disc_cue = f"disc/Metal Gear Solid (Spain) (Disc {disc_num}).cue"
+        disc_cue = self.resolve_disc_cue(disc_num)
         fs_mode = self.game_fullscreen.get()
+        shader_val = "" if self.post_shader.get() in ("none", "Sin shader", "") else self.post_shader.get()
 
         targets = [GAME_WORK_DIR]
         if (BASE_DIR / "build-release").exists() and (BASE_DIR / "build-release") not in targets:
@@ -739,7 +763,7 @@ class MGSModernLauncher(ctk.CTk):
                         elif cur_section == "video" and sl.startswith("perspective_texturing ="):
                             new_lines.append(f'perspective_texturing = {"true" if self.perspective_enabled.get() else "false"}\n')
                         elif cur_section == "video" and sl.startswith("post_shader ="):
-                            new_lines.append(f'post_shader = "{self.post_shader.get()}"\n')
+                            new_lines.append(f'post_shader = "{shader_val}"\n')
                         elif cur_section == "video" and sl.startswith("vsync ="):
                             new_lines.append(f'vsync = "{self.vsync_enabled.get()}"\n')
                         elif cur_section == "audio" and sl.startswith("spu_hq ="):
@@ -765,7 +789,7 @@ supersample = {self.supersample.get()}
 geometry_correction = {"true" if self.pgxp_enabled.get() else "false"}
 pgxp_depth_buffer = {"true" if self.pgxp_depth.get() else "false"}
 perspective_texturing = {"true" if self.perspective_enabled.get() else "false"}
-post_shader = "{self.post_shader.get()}"
+post_shader = "{shader_val}"
 vsync = "{self.vsync_enabled.get()}"
 
 [audio]
