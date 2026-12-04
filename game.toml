@@ -78,7 +78,7 @@ aspect_ratio = "16:9"
 offer = true
 offer_ultrawide = true
 gte_game_mode = true
-native_wide = true
+native_wide = false
 
 [audio]
 buffer_ms = 180
